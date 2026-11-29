@@ -22,6 +22,7 @@ export function CinemaSection({
   const [failedLocalIds, setFailedLocalIds] = useState<Record<string, boolean>>({});
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const wasActiveRef = useRef(isActiveSection);
 
   const activeFilm = CINEMA_FILMS[activeIndex];
   const getFilmSrc = (film: CinemaFilm) =>
@@ -121,7 +122,11 @@ export function CinemaSection({
     if (!isActiveSection) {
       stopAndResetPreview();
       setModalFilm(null);
+      if (wasActiveRef.current) {
+        setActiveIndex(0);
+      }
     }
+    wasActiveRef.current = isActiveSection;
   }, [isActiveSection]);
 
   useEffect(() => {

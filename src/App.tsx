@@ -60,7 +60,7 @@ export default function App() {
 
   const [activeChapter, setActiveChapter] = useState<ChapterId>('home');
   const [activeNodeId, setActiveNodeId] = useState<string>('about-mindset');
-  const [activeSkillGroupId, setActiveSkillGroupId] = useState<string>(SKILLS_GROUPS[1].id);
+  const [activeSkillGroupId, setActiveSkillGroupId] = useState<string>(SKILLS_GROUPS[0].id);
   const [activeCertProvider, setActiveCertProvider] = useState<string>(CERTIFICATIONS[0].nodeId);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [homeExitProgress, setHomeExitProgress] = useState(0);
@@ -96,10 +96,25 @@ export default function App() {
   activeSkillGroupIdRef.current = activeSkillGroupId;
   const activeCertProviderRef = useRef<string>(activeCertProvider);
   activeCertProviderRef.current = activeCertProvider;
-  const lastArrowNavRef = useRef<{ index: number; timestamp: number }>({
+  const lastStepNavRef = useRef<{ index: number; timestamp: number }>({
     index: 0,
     timestamp: 0,
   });
+  const scrollAnimRafRef = useRef<number | null>(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const prevChapterRef = useRef<ChapterId>(activeChapter);
+
+  useEffect(() => {
+    const prev = prevChapterRef.current;
+    if (prev !== activeChapter) {
+      if (prev === 'skills') {
+        setActiveSkillGroupId(SKILLS_GROUPS[0].id);
+      } else if (prev === 'certifications') {
+        setActiveCertProvider(CERTIFICATIONS[0].nodeId);
+      }
+      prevChapterRef.current = activeChapter;
+    }
+  }, [activeChapter]);
 
   // Keep HTML root `.dark` class and localStorage synced with active theme
   useEffect(() => {
@@ -230,25 +245,142 @@ export default function App() {
     };
   }, []);
 
-  const scrollToChapter = useCallback((chapterId: ChapterId, customNodeId?: string) => {
-    const targetIdx = CHAPTERS.findIndex((c) => c.id === chapterId);
-    if (targetIdx !== -1) {
-      lastArrowNavRef.current = { index: targetIdx, timestamp: Date.now() };
+  const smoothScrollToTop = useCallback((container: HTMLElement, targetTop: number) => {
+    if (scrollAnimRafRef.current !== null) {
+      cancelAnimationFrame(scrollAnimRafRef.current);
+      scrollAnimRafRef.current = null;
     }
-    const el = sectionRefs.current[chapterId];
-    if (el) {
-      el.scrollIntoView({
-        behavior: 'smooth',
-        block: window.innerWidth >= 768 ? 'center' : 'start',
-      });
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const startTop = container.scrollTop;
+    const distance = targetTop - startTop;
+
+    if (prefersReduced || Math.abs(distance) < 2) {
+      isProgrammaticScrollRef.current = false;
+      container.scrollTop = targetTop;
+      return;
     }
-    const chMeta = CHAPTERS.find((c) => c.id === chapterId);
-    if (customNodeId) {
-      setActiveNodeId(customNodeId);
-    } else if (chMeta) {
-      setActiveNodeId(chMeta.focusNodeId);
-    }
+
+    const duration = 460;
+    const startTime = performance.now();
+    isProgrammaticScrollRef.current = true;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      // easeOutQuart for immediate responsiveness with smooth landing
+      const eased = 1 - Math.pow(1 - t, 4);
+      container.scrollTop = startTop + distance * eased;
+
+      if (t < 1) {
+        scrollAnimRafRef.current = requestAnimationFrame(tick);
+      } else {
+        container.scrollTop = targetTop;
+        scrollAnimRafRef.current = null;
+        isProgrammaticScrollRef.current = false;
+      }
+    };
+
+    scrollAnimRafRef.current = requestAnimationFrame(tick);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scrollAnimRafRef.current !== null) {
+        cancelAnimationFrame(scrollAnimRafRef.current);
+      }
+    };
+  }, []);
+
+  const scrollToChapter = useCallback(
+    (chapterId: ChapterId, customNodeId?: string) => {
+      const targetIdx = CHAPTERS.findIndex((c) => c.id === chapterId);
+      if (targetIdx !== -1) {
+        lastStepNavRef.current = { index: targetIdx, timestamp: Date.now() };
+      }
+
+      const container = scrollContainerRef.current;
+      const el = sectionRefs.current[chapterId];
+      if (container && el) {
+        const containerRect = container.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const targetTop = Math.max(
+          0,
+          Math.round(container.scrollTop + (elRect.top - containerRect.top))
+        );
+        smoothScrollToTop(container, targetTop);
+      } else if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      const chMeta = CHAPTERS.find((c) => c.id === chapterId);
+      if (customNodeId) {
+        setActiveNodeId(customNodeId);
+      } else if (chMeta) {
+        setActiveNodeId(chMeta.focusNodeId);
+      }
+    },
+    [smoothScrollToTop]
+  );
+
+  const getStepBaseIndex = useCallback(() => {
+    const now = Date.now();
+    if (now - lastStepNavRef.current.timestamp < 650) {
+      return lastStepNavRef.current.index;
+    }
+    return Math.max(
+      0,
+      CHAPTERS.findIndex((c) => c.id === activeChapterRef.current)
+    );
+  }, []);
+
+  const canScrollInsideSection = useCallback((direction: 1 | -1, sectionIdx: number) => {
+    const container = scrollContainerRef.current;
+    const chapter = CHAPTERS[sectionIdx];
+    const el = chapter ? sectionRefs.current[chapter.id] : null;
+    if (!container || !el) return false;
+
+    const containerRect = container.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const edgeEpsilon = 16;
+
+    if (direction === 1) {
+      return elRect.bottom - containerRect.bottom > edgeEpsilon;
+    }
+    return containerRect.top - elRect.top > edgeEpsilon;
+  }, []);
+
+  const stepChapter = useCallback(
+    (direction: 1 | -1, forcedBaseIndex?: number) => {
+      soundEngine.unlock();
+      const baseIndex =
+        typeof forcedBaseIndex === 'number' ? forcedBaseIndex : getStepBaseIndex();
+      const nextIndex =
+        direction === 1
+          ? Math.min(CHAPTERS.length - 1, baseIndex + 1)
+          : Math.max(0, baseIndex - 1);
+
+      if (nextIndex !== baseIndex) {
+        scrollToChapter(CHAPTERS[nextIndex].id);
+        return true;
+      }
+
+      // Snap cleanly back onto boundary chapter if slightly offset
+      const container = scrollContainerRef.current;
+      const chapter = CHAPTERS[baseIndex];
+      const el = chapter ? sectionRefs.current[chapter.id] : null;
+      if (container && el) {
+        const diff = el.getBoundingClientRect().top - container.getBoundingClientRect().top;
+        if (Math.abs(diff) > 6 && !canScrollInsideSection(direction, baseIndex)) {
+          scrollToChapter(chapter.id);
+        }
+      }
+      return false;
+    },
+    [getStepBaseIndex, scrollToChapter, canScrollInsideSection]
+  );
 
   const stepSkillGroup = useCallback((delta: 1 | -1) => {
     soundEngine.unlock();
@@ -324,29 +456,160 @@ export default function App() {
       if (!isNext && !isPrev) return;
 
       e.preventDefault();
-      soundEngine.unlock();
-
-      const now = Date.now();
-      const baseIndex =
-        now - lastArrowNavRef.current.timestamp < 750
-          ? lastArrowNavRef.current.index
-          : Math.max(
-              0,
-              CHAPTERS.findIndex((c) => c.id === activeChapterRef.current)
-            );
-
-      const nextIndex = isNext
-        ? Math.min(CHAPTERS.length - 1, baseIndex + 1)
-        : Math.max(0, baseIndex - 1);
-
-      if (nextIndex !== baseIndex || now - lastArrowNavRef.current.timestamp >= 750) {
-        scrollToChapter(CHAPTERS[nextIndex].id);
-      }
+      stepChapter(isNext ? 1 : -1);
     };
 
     window.addEventListener('keydown', onArrowKeyDown);
     return () => window.removeEventListener('keydown', onArrowKeyDown);
-  }, [paletteOpen, contactOpen, scrollToChapter, stepSkillGroup, stepCertProvider]);
+  }, [paletteOpen, contactOpen, stepChapter, stepSkillGroup, stepCertProvider]);
+
+  // Deterministic single-step scroll for mouse wheel, trackpad, and vertical touch swipe
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const wheelState = {
+      lockedUntil: 0,
+      lastEventTime: 0,
+      lastAbsDelta: 0,
+      lastDirection: 0 as 0 | 1 | -1,
+      accumDelta: 0,
+    };
+
+    const isDialogBlocked = () =>
+      Boolean(paletteOpen || contactOpen || document.querySelector('[role="dialog"]'));
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || isDialogBlocked()) return;
+
+      const scale =
+        e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? container.clientHeight : 1;
+      const deltaY = e.deltaY * scale;
+      const deltaX = e.deltaX * scale;
+      const absDelta = Math.abs(deltaY);
+
+      if (absDelta < 1 || Math.abs(deltaX) > absDelta * 1.15) return;
+
+      const dir: 1 | -1 = deltaY > 0 ? 1 : -1;
+      const baseIndex = getStepBaseIndex();
+
+      // If current section overflows viewport on small screens, let native scroll reach its edge first
+      if (canScrollInsideSection(dir, baseIndex)) {
+        wheelState.accumDelta = 0;
+        return;
+      }
+
+      e.preventDefault();
+
+      const now = performance.now();
+      const gap = now - wheelState.lastEventTime;
+      if (gap > 160) {
+        wheelState.accumDelta = 0;
+      }
+
+      if (now < wheelState.lockedUntil || isProgrammaticScrollRef.current) {
+        wheelState.lastEventTime = now;
+        wheelState.lastAbsDelta = absDelta;
+        return;
+      }
+
+      // Filter decaying tail inertia from a previous trackpad swipe
+      const isTrailingInertia =
+        gap < 110 &&
+        dir === wheelState.lastDirection &&
+        absDelta <= wheelState.lastAbsDelta + 2.5 &&
+        absDelta < 38;
+
+      wheelState.lastEventTime = now;
+      wheelState.lastAbsDelta = absDelta;
+
+      if (isTrailingInertia) return;
+
+      wheelState.accumDelta += deltaY;
+      if (Math.abs(wheelState.accumDelta) >= 12) {
+        const stepDir: 1 | -1 = wheelState.accumDelta > 0 ? 1 : -1;
+        wheelState.accumDelta = 0;
+        wheelState.lastDirection = stepDir;
+        wheelState.lockedUntil = now + 560;
+        stepChapter(stepDir, baseIndex);
+      }
+    };
+
+    const touchState = {
+      active: false,
+      startX: 0,
+      startY: 0,
+      baseIndex: 0,
+      axis: 'none' as 'none' | 'h' | 'v',
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || isDialogBlocked()) {
+        touchState.active = false;
+        return;
+      }
+      const touch = e.touches[0];
+      touchState.active = true;
+      touchState.startX = touch.clientX;
+      touchState.startY = touch.clientY;
+      touchState.baseIndex = getStepBaseIndex();
+      touchState.axis = 'none';
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touchState.active || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - touchState.startX;
+      const dy = touch.clientY - touchState.startY;
+
+      if (touchState.axis === 'none' && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+        touchState.axis = Math.abs(dy) > Math.abs(dx) * 1.15 ? 'v' : 'h';
+      }
+
+      if (touchState.axis === 'v') {
+        const dir: 1 | -1 = dy < 0 ? 1 : -1;
+        if (!canScrollInsideSection(dir, touchState.baseIndex) || isProgrammaticScrollRef.current) {
+          e.preventDefault();
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!touchState.active) return;
+      touchState.active = false;
+      if (touchState.axis === 'h') return;
+
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touchState.startX - touch.clientX;
+      const dy = touchState.startY - touch.clientY;
+
+      if (Math.abs(dy) >= 34 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        const dir: 1 | -1 = dy > 0 ? 1 : -1;
+        if (!canScrollInsideSection(dir, touchState.baseIndex)) {
+          stepChapter(dir, touchState.baseIndex);
+        }
+      }
+    };
+
+    const onTouchCancel = () => {
+      touchState.active = false;
+    };
+
+    container.addEventListener('wheel', onWheel, { passive: false });
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', onTouchCancel, { passive: true });
+
+    return () => {
+      container.removeEventListener('wheel', onWheel);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [paletteOpen, contactOpen, getStepBaseIndex, canScrollInsideSection, stepChapter]);
 
   const handleSelectPiece = useCallback(
     (piece: CubePieceNode) => {
@@ -386,7 +649,7 @@ export default function App() {
   const progressBarColor = isLightTheme ? activePalette.lightInk : activePalette.obsidian;
 
   const activeSkillsGroup =
-    SKILLS_GROUPS.find((g) => g.id === activeSkillGroupId) || SKILLS_GROUPS[1];
+    SKILLS_GROUPS.find((g) => g.id === activeSkillGroupId) || SKILLS_GROUPS[0];
   const activeCertGroup =
     CERTIFICATIONS.find((c) => c.nodeId === activeCertProvider) || CERTIFICATIONS[0];
 
@@ -526,10 +789,10 @@ export default function App() {
         theme={theme}
       />
 
-      {/* Scroll-Snap Story Container */}
+      {/* Single-Step Story Container */}
       <main
         ref={scrollContainerRef}
-        className="story-scroll-container relative z-10 h-[100dvh] w-full snap-y snap-proximity overflow-y-auto overflow-x-hidden scroll-smooth md:snap-mandatory"
+        className="story-scroll-container relative z-10 h-[100dvh] w-full overflow-y-auto overflow-x-hidden"
       >
         {/* 00. HOME HERO */}
         <StorySection
@@ -1061,11 +1324,15 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToChapter('home')}
-                aria-label="Reassemble cube and return to top"
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs font-medium text-zinc-950 transition-colors hover:text-zinc-600 dark:text-teal-300 dark:hover:text-teal-200"
+                aria-label="Return to Home"
+                className="cta-slow-blink inline-flex cursor-pointer items-center gap-2.5 whitespace-nowrap shrink-0 rounded-lg border-2 border-zinc-950 bg-teal-500/18 px-4 py-2.5 text-xs font-bold tracking-wide text-zinc-950 transition-colors hover:bg-teal-500/30 dark:border-teal-300 dark:bg-teal-400/20 dark:text-teal-200 dark:hover:bg-teal-400/32 sm:px-5 sm:text-sm"
               >
-                <span>Reassemble Cube &amp; Top</span>
-                <ArrowUp className="h-3.5 w-3.5" />
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-teal-600 dark:bg-teal-300"
+                />
+                <span>Return to Home</span>
+                <ArrowUp className="h-4 w-4 shrink-0" />
               </button>
             </div>
 

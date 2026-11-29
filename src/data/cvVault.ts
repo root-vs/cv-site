@@ -147,7 +147,7 @@ export const CHAPTERS: {
 }[] = [
   { id: 'home', index: '00', label: 'Home', focusNodeId: 'about-mindset' },
   { id: 'about', index: '01', label: 'About', focusNodeId: 'about-mindset' },
-  { id: 'skills', index: '02', label: 'Skills', focusNodeId: 'skills-tech' },
+  { id: 'skills', index: '02', label: 'Skills', focusNodeId: 'skills-lang' },
   { id: 'experience', index: '03', label: 'Experience', focusNodeId: 'exp-senior' },
   { id: 'certifications', index: '04', label: 'Certifications', focusNodeId: 'cert-anthropic' },
   { id: 'publications', index: '05', label: 'Research', focusNodeId: 'pub-icetci' },

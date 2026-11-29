@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CHAPTER_PALETTES,
@@ -21,6 +21,14 @@ export function WorkExperienceSection({
   isActiveSection = false,
 }: WorkExperienceSectionProps) {
   const [activePhaseId, setActivePhaseId] = useState<string>(EXPERIENCE_PHASES[0].id);
+  const wasActiveRef = useRef(isActiveSection);
+
+  useEffect(() => {
+    if (wasActiveRef.current && !isActiveSection) {
+      setActivePhaseId(EXPERIENCE_PHASES[0].id);
+    }
+    wasActiveRef.current = isActiveSection;
+  }, [isActiveSection]);
   const isLight = theme === 'light';
   const accentHex = isLight
     ? CHAPTER_PALETTES.experience.lightInk

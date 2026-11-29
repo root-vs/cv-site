@@ -96,3 +96,47 @@
 .terminal-cursor {
   animation: cursor-blink 0.85s steps(1) infinite;
 }
+
+@keyframes slow-blink-light {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 1px rgba(13, 148, 136, 0.45), 0 8px 22px -6px rgba(13, 148, 136, 0.35);
+  }
+  50% {
+    opacity: 0.48;
+    box-shadow: 0 0 0 1px rgba(13, 148, 136, 0.16), 0 4px 10px -4px rgba(13, 148, 136, 0.12);
+  }
+}
+
+@keyframes slow-blink-dark {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.65), 0 0 24px rgba(45, 212, 191, 0.38);
+  }
+  50% {
+    opacity: 0.46;
+    box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.2), 0 0 8px rgba(45, 212, 191, 0.1);
+  }
+}
+
+.cta-slow-blink {
+  animation: slow-blink-light 2.8s ease-in-out infinite;
+}
+
+:root.dark .cta-slow-blink {
+  animation: slow-blink-dark 2.8s ease-in-out infinite;
+}
+
+.cta-slow-blink:hover,
+.cta-slow-blink:focus-visible {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-slow-blink,
+  :root.dark .cta-slow-blink {
+    animation: none;
+  }
+}
+
