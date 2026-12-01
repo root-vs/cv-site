@@ -91,7 +91,7 @@ export function WorkExperienceSection({
       {...swipeHandlers}
       className="touch-pan-y space-y-5"
     >
-      <p className="text-sm font-medium text-teal-800 dark:text-teal-200/85">
+      <p className="text-sm font-medium text-teal-700 dark:text-teal-200/85">
         {WORK_EXPERIENCE_COMPANY}
       </p>
 
@@ -99,7 +99,7 @@ export function WorkExperienceSection({
       <div
         role="tablist"
         aria-label="Sytel Reply career milestones"
-        className="no-scrollbar flex flex-nowrap gap-3.5 overflow-x-auto border-b border-zinc-950/15 pb-1 dark:border-white/12 sm:gap-7"
+        className="no-scrollbar flex flex-nowrap gap-3.5 overflow-x-auto border-b border-slate-900/12 pb-1 dark:border-white/12 sm:gap-7"
       >
         {EXPERIENCE_PHASES.map((phase) => {
           const isSelected = phase.id === activePhase.id;
@@ -109,14 +109,14 @@ export function WorkExperienceSection({
               role="tab"
               aria-selected={isSelected}
               onClick={() => handleSelectPhase(phase.id, phase.nodeId)}
-              className={`relative cursor-pointer whitespace-nowrap shrink-0 pb-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-950 dark:focus-visible:outline-teal-300 sm:pb-3 ${
+              className={`relative cursor-pointer whitespace-nowrap shrink-0 pb-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-300 sm:pb-3 ${
                 isSelected
-                  ? 'text-zinc-950 dark:text-teal-200'
-                  : 'text-zinc-600 hover:text-zinc-950 dark:text-slate-400 dark:hover:text-slate-100'
+                  ? 'text-teal-800 dark:text-teal-200'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <div className="text-[11px] font-semibold sm:text-sm">{phase.shortLabel}</div>
-              <div className="font-mono-tabular mt-0.5 text-[10px] text-zinc-500 dark:text-slate-400 sm:text-[11px]">
+              <div className="font-mono-tabular mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
                 {phase.period}
               </div>
               {isSelected && (
@@ -146,7 +146,7 @@ export function WorkExperienceSection({
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-4 pt-1"
           >
-            <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+            <ul className="divide-y divide-slate-900/10 dark:divide-white/10">
               {activePhase.activities.map((activity, idx) => (
                 <motion.li
                   key={idx}
@@ -155,11 +155,11 @@ export function WorkExperienceSection({
                   transition={{ delay: idx * 0.035, duration: 0.28 }}
                   className="py-2.5 first:pt-1 last:pb-0 sm:py-3.5"
                 >
-                  <p className="text-[13px] leading-relaxed text-zinc-900 dark:text-slate-100 sm:text-sm">
+                  <p className="text-[13px] leading-relaxed text-slate-900 dark:text-slate-100 sm:text-sm">
                     {activity.description}
                   </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-slate-400">
-                    <span className="font-semibold text-teal-800 dark:text-teal-300/90">
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold text-teal-700 dark:text-teal-300/90">
                       Stack:{' '}
                     </span>
                     {activity.skills.join(' · ')}

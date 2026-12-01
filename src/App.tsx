@@ -18,6 +18,7 @@ import { CinemaSection } from './components/CinemaSection';
 import { CommandPalette } from './components/CommandPalette';
 import { ContactModal } from './components/ContactModal';
 import { EducationSection } from './components/EducationSection';
+import { IntroLoader } from './components/IntroLoader';
 import { CubeThemeMode, ObsidianBrainCanvas } from './components/ObsidianBrainCanvas';
 import { ProjectsSection } from './components/ProjectsSection';
 import { RightNavRail } from './components/RightNavRail';
@@ -76,7 +77,20 @@ export default function App() {
     cinema: 0,
     contact: 0,
   });
+  const [signedDepths, setSignedDepths] = useState<Record<ChapterId, number>>({
+    home: 0,
+    about: 1,
+    skills: 1,
+    experience: 1,
+    certifications: 1,
+    publications: 1,
+    education: 1,
+    projects: 1,
+    cinema: 1,
+    contact: 1,
+  });
 
+  const [introDone, setIntroDone] = useState(false);
   const [cubeManuallyExploded, setCubeManuallyExploded] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [theme, setTheme] = useState<CubeThemeMode>(() => {
@@ -191,6 +205,7 @@ export default function App() {
       }
 
       const nextProx: Record<string, number> = {};
+      const nextDepths: Record<string, number> = {};
       let bestId: ChapterId = 'home';
       let bestProx = -1;
       const viewportCenter = vh / 2;
@@ -199,18 +214,24 @@ export default function App() {
         const el = sectionRefs.current[ch.id];
         if (!el) {
           nextProx[ch.id] = 0;
+          nextDepths[ch.id] = 1;
           continue;
         }
         const rect = el.getBoundingClientRect();
         let prox = 0;
+        let depth = 0;
         if (rect.top <= viewportCenter && rect.bottom >= viewportCenter) {
           prox = 1;
+          depth = 0;
         } else {
           const sectionCenter = rect.top + rect.height / 2;
-          const dist = Math.abs(sectionCenter - viewportCenter);
+          const rawOffset = sectionCenter - viewportCenter;
+          const dist = Math.abs(rawOffset);
           prox = Math.max(0, 1 - dist / (vh * 0.85));
+          depth = Math.max(-1.2, Math.min(1.2, rawOffset / Math.max(1, vh)));
         }
         nextProx[ch.id] = prox;
+        nextDepths[ch.id] = depth;
         if (prox > bestProx) {
           bestProx = prox;
           bestId = ch.id;
@@ -218,6 +239,7 @@ export default function App() {
       }
 
       setProximities(nextProx as Record<ChapterId, number>);
+      setSignedDepths(nextDepths as Record<ChapterId, number>);
       if (bestId !== lastBestChapter) {
         lastBestChapter = bestId;
         setActiveChapter(bestId);
@@ -634,13 +656,13 @@ export default function App() {
     soundEngine.setEnabled(next);
     if (next) {
       soundEngine.unlock();
-      soundEngine.playCubettoClick();
+      soundEngine.playCubettoClick(activeChapterRef.current);
     }
   }, [soundEnabled]);
 
   const handleToggleTheme = useCallback(() => {
     soundEngine.unlock();
-    soundEngine.playCubettoClick();
+    soundEngine.playCubettoClick(activeChapterRef.current);
     setTheme((prev) => (prev === 'obsidian' ? 'light' : 'obsidian'));
   }, []);
 
@@ -654,7 +676,9 @@ export default function App() {
     CERTIFICATIONS.find((c) => c.nodeId === activeCertProvider) || CERTIFICATIONS[0];
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#f4f4f5] text-zinc-950 transition-colors duration-300 dark:bg-[#04070a] dark:text-slate-100">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#f4f7fb] text-slate-950 transition-colors duration-300 dark:bg-[#04070a] dark:text-slate-100">
+      {!introDone && <IntroLoader onComplete={() => setIntroDone(true)} />}
+
       {/* 3D Knowledge Cube Space */}
       <ObsidianBrainCanvas
         activeChapter={activeChapter}
@@ -673,7 +697,7 @@ export default function App() {
       {/* Top Reading Progress Bar synced to active chapter palette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 right-0 top-0 z-40 h-[2.5px] bg-zinc-950/10 dark:bg-white/5"
+        className="pointer-events-none fixed left-0 right-0 top-0 z-40 h-[2.5px] bg-slate-900/10 dark:bg-white/5"
       >
         <div
           className="h-full origin-left transition-all duration-150"
@@ -686,12 +710,12 @@ export default function App() {
       </div>
 
       {/* Fixed 3-Zone Top Bar (stationary items, no layout shifts across theme/tab switches) */}
-      <header className="fixed left-0 right-0 top-0 z-30 border-b border-zinc-950/12 bg-white/92 px-3 py-2.5 transition-colors duration-300 dark:border-white/10 dark:bg-[#04070a]/90 sm:px-6 sm:py-3 lg:px-8">
+      <header className="fixed left-0 right-0 top-0 z-30 border-b border-slate-900/10 bg-white/94 px-3 py-2.5 shadow-xs transition-colors duration-300 dark:border-white/10 dark:bg-[#04070a]/90 dark:shadow-none sm:px-6 sm:py-3 lg:px-8">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 lg:gap-5">
           <button
             type="button"
             onClick={() => scrollToChapter('home')}
-            className="font-display cursor-pointer whitespace-nowrap shrink-0 text-sm font-bold tracking-wider text-zinc-950 transition-colors hover:text-zinc-600 dark:text-slate-50 dark:hover:text-teal-300 sm:text-base"
+            className="font-display cursor-pointer whitespace-nowrap shrink-0 text-sm font-bold tracking-wider text-slate-950 transition-colors hover:text-teal-700 dark:text-slate-50 dark:hover:text-teal-300 sm:text-base"
           >
             Valerio Serino
           </button>
@@ -699,7 +723,7 @@ export default function App() {
           {/* Unified Top Chapter Navigation mirroring the exact items of the Right Nav Rail */}
           <nav
             aria-label="Primary chapter navigation"
-            className="no-scrollbar hidden min-w-0 flex-1 items-center gap-3 overflow-x-auto text-[11px] font-medium text-zinc-600 dark:text-slate-300 md:flex lg:justify-center lg:gap-3.5 xl:gap-4 xl:text-xs 2xl:gap-5"
+            className="no-scrollbar hidden min-w-0 flex-1 items-center gap-3 overflow-x-auto text-[11px] font-medium text-slate-600 dark:text-slate-300 md:flex lg:justify-center lg:gap-3.5 xl:gap-4 xl:text-xs 2xl:gap-5"
           >
             {CHAPTERS.map((chapter) => {
               const isCurrent = activeChapter === chapter.id;
@@ -711,7 +735,7 @@ export default function App() {
                   key={chapter.id}
                   type="button"
                   onClick={() => scrollToChapter(chapter.id)}
-                  className="relative cursor-pointer whitespace-nowrap shrink-0 py-0.5 transition-colors hover:text-zinc-950 dark:hover:text-white"
+                  className="relative cursor-pointer whitespace-nowrap shrink-0 py-0.5 transition-colors hover:text-slate-950 dark:hover:text-white"
                   style={isCurrent ? { color: chHex } : undefined}
                 >
                   {chapter.label}
@@ -738,10 +762,10 @@ export default function App() {
               }
               aria-pressed={isLightTheme}
               title={isLightTheme ? 'Light Mode (Active)' : 'Dark Mode (Active)'}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-zinc-950/15 bg-zinc-100 p-2 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-950 dark:border-white/12 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200 2xl:px-2.5 2xl:py-1.5"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/12 bg-slate-100/90 p-2 text-xs font-medium text-slate-800 transition-colors hover:border-teal-700 hover:text-teal-800 dark:border-white/12 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200 2xl:px-2.5 2xl:py-1.5"
             >
               {isLightTheme ? (
-                <Sun className="h-3.5 w-3.5 text-zinc-950" />
+                <Sun className="h-3.5 w-3.5 text-amber-600" />
               ) : (
                 <Moon className="h-3.5 w-3.5 text-teal-300" />
               )}
@@ -753,18 +777,18 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleSound}
-              aria-label={soundEnabled ? 'Mute tactile sound' : 'Enable tactile sound'}
+              aria-label={soundEnabled ? 'Mute contextual audio' : 'Enable contextual audio'}
               aria-pressed={soundEnabled}
-              title={soundEnabled ? 'SFX On' : 'SFX Off'}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-zinc-950/15 bg-zinc-100 p-2 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-950 dark:border-white/12 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200 sm:px-2.5 sm:py-1.5 md:p-2 2xl:px-2.5 2xl:py-1.5"
+              title={soundEnabled ? 'Audio ON' : 'Audio OFF'}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/12 bg-slate-100/90 p-2 text-xs font-medium text-slate-800 transition-colors hover:border-teal-700 hover:text-teal-800 dark:border-white/12 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200 sm:px-2.5 sm:py-1.5 md:p-2 2xl:px-2.5 2xl:py-1.5"
             >
               {soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-zinc-950 dark:text-teal-300" />
+                <Volume2 className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
               ) : (
-                <VolumeX className="h-3.5 w-3.5 text-zinc-500 dark:text-slate-400" />
+                <VolumeX className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400" />
               )}
               <span className="hidden sm:inline md:hidden 2xl:inline">
-                {soundEnabled ? 'SFX On' : 'SFX Off'}
+                {soundEnabled ? 'Audio ON' : 'Audio OFF'}
               </span>
             </button>
 
@@ -773,7 +797,7 @@ export default function App() {
               onClick={() => setPaletteOpen(true)}
               aria-label="Search and navigate cube"
               title="Navigate Cube"
-              className="inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-950 bg-zinc-950 p-2 text-xs font-medium text-white transition-colors hover:bg-zinc-800 dark:border-teal-300/35 dark:bg-teal-400/12 dark:text-teal-200 dark:hover:bg-teal-400/22 sm:px-3.5 sm:py-1.5 md:p-2 xl:px-3.5 xl:py-1.5"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-teal-700 bg-teal-700 p-2 text-xs font-medium text-white shadow-xs transition-colors hover:border-teal-800 hover:bg-teal-800 dark:border-teal-300/35 dark:bg-teal-400/12 dark:text-teal-200 dark:shadow-none dark:hover:bg-teal-400/22 sm:px-3.5 sm:py-1.5 md:p-2 xl:px-3.5 xl:py-1.5"
             >
               <Search className="h-3.5 w-3.5" />
               <span className="hidden sm:inline md:hidden xl:inline">Navigate Cube</span>
@@ -803,6 +827,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.home.lightInk}
           isActive={activeChapter === 'home'}
           focusProximity={proximities.home}
+          signedDepth={signedDepths.home}
           maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.home = el;
@@ -810,7 +835,7 @@ export default function App() {
         >
           <motion.div variants={staggerItemVariants} className="space-y-4 sm:space-y-6">
             <div className="flex items-center gap-3.5 sm:gap-5">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-zinc-950/20 bg-zinc-200 shadow-lg dark:border-teal-300/40 dark:bg-[#070d12] dark:shadow-[0_0_25px_rgba(94,234,212,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-teal-700/25 bg-slate-100 shadow-md dark:border-teal-300/40 dark:bg-[#070d12] dark:shadow-[0_0_25px_rgba(94,234,212,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24">
                 <img
                   src={ASSETS.profileImage}
                   alt="Valerio Serino portrait"
@@ -819,23 +844,23 @@ export default function App() {
                 />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold tracking-wider text-zinc-700 dark:text-teal-300 sm:text-xs">
+                <p className="text-[11px] font-semibold tracking-wider text-teal-700 dark:text-teal-300 sm:text-xs">
                   Interactive 3D Knowledge Cube
                 </p>
-                <h1 className="font-display mt-1 text-[clamp(1.55rem,5.2vw,3.15rem)] leading-[1.1] font-bold tracking-tight text-balance text-zinc-950 dark:text-slate-50">
+                <h1 className="font-display mt-1 text-[clamp(1.55rem,5.2vw,3.15rem)] leading-[1.1] font-bold tracking-tight text-balance text-slate-950 dark:text-slate-50">
                   Valerio Serino
                 </h1>
-                <p className="mt-1.5 text-[13px] text-zinc-700 dark:text-slate-300 sm:text-sm md:text-base">
+                <p className="mt-1.5 text-[13px] text-slate-700 dark:text-slate-300 sm:text-sm md:text-base">
                   Senior IT Consultant · AI, Distributed Systems &amp; Security
                 </p>
               </div>
             </div>
 
             {/* Sleek Terminal Prompt */}
-            <div className="min-h-[42px] max-w-lg border-l-2 border-zinc-950 bg-white/90 px-3.5 py-2.5 font-mono-tabular text-xs text-zinc-900 shadow-xs dark:border-teal-300 dark:bg-[#070d12]/75 dark:text-slate-100 sm:min-h-[46px] sm:px-4 sm:py-3 sm:text-sm">
-              <span className="mr-2 font-bold text-zinc-950 dark:text-teal-300">$</span>
+            <div className="min-h-[42px] max-w-lg border-l-2 border-teal-700 bg-white/95 px-3.5 py-2.5 font-mono-tabular text-xs text-slate-900 shadow-sm dark:border-teal-300 dark:bg-[#070d12]/75 dark:text-slate-100 sm:min-h-[46px] sm:px-4 sm:py-3 sm:text-sm">
+              <span className="mr-2 font-bold text-teal-700 dark:text-teal-300">$</span>
               <span>{TYPED_GREETING.slice(0, typedLength)}</span>
-              <span className="terminal-cursor ml-0.5 inline-block text-zinc-950 dark:text-teal-300">
+              <span className="terminal-cursor ml-0.5 inline-block text-teal-700 dark:text-teal-300">
                 ▋
               </span>
             </div>
@@ -845,7 +870,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToChapter('about')}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-teal-400 dark:text-slate-950 dark:hover:bg-teal-300 sm:px-5"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800 dark:bg-teal-400 dark:text-slate-950 dark:hover:bg-teal-300 sm:px-5"
               >
                 <span>Enter the Cube</span>
                 <ArrowDown className="h-3.5 w-3.5" />
@@ -854,15 +879,15 @@ export default function App() {
               <a
                 href={ASSETS.cvPdf}
                 download="Valerio_Serino_CV_Resume.pdf"
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-950/20 bg-white/90 px-4 py-2.5 text-xs font-medium text-zinc-950 transition-colors hover:border-zinc-950 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:border-teal-300/45 dark:hover:text-teal-200 sm:px-5"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/15 bg-white/95 px-4 py-2.5 text-xs font-medium text-slate-900 transition-colors hover:border-teal-700 hover:text-teal-800 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:border-teal-300/45 dark:hover:text-teal-200 sm:px-5"
               >
-                <Download className="h-3.5 w-3.5 text-zinc-950 dark:text-teal-300" />
+                <Download className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
                 <span>PDF Resume</span>
               </a>
             </div>
 
             {/* Hairline KPI Strip */}
-            <div className="grid grid-cols-1 divide-y divide-zinc-950/15 border-t border-zinc-950/15 pt-3.5 dark:divide-white/12 dark:border-white/12 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-5">
+            <div className="grid grid-cols-1 divide-y divide-slate-900/12 border-t border-slate-900/12 pt-3.5 dark:divide-white/12 dark:border-white/12 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-5">
               {EXECUTIVE_METRICS.map((metric, idx) => (
                 <div
                   key={metric.id}
@@ -880,10 +905,10 @@ export default function App() {
                   >
                     {metric.value}
                   </div>
-                  <div className="mt-0.5 text-xs font-medium text-zinc-900 dark:text-slate-200 sm:mt-1">
+                  <div className="mt-0.5 text-xs font-medium text-slate-900 dark:text-slate-200 sm:mt-1">
                     {metric.label}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-zinc-600 dark:text-slate-400">
+                  <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                     {metric.detail}
                   </div>
                 </div>
@@ -904,19 +929,20 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.about.lightInk}
           isActive={activeChapter === 'about'}
           focusProximity={proximities.about}
+          signedDepth={signedDepths.about}
           maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.about = el;
           }}
         >
           <motion.div variants={staggerItemVariants} className="space-y-5 sm:space-y-6">
-            <blockquote className="font-display text-[clamp(1.25rem,2.6vw,1.9rem)] font-semibold leading-snug text-cyan-800 dark:text-cyan-300">
+            <blockquote className="font-display text-[clamp(1.25rem,2.6vw,1.9rem)] font-semibold leading-snug text-cyan-700 dark:text-cyan-300">
               &ldquo;{ABOUT_CONTENT.quote}&rdquo;
             </blockquote>
-            <p className="text-sm leading-relaxed text-zinc-900 dark:text-slate-200 sm:text-base md:text-lg">
+            <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 sm:text-base md:text-lg">
               {ABOUT_CONTENT.bio.replace(/ and one principle:$/, '.')}
             </p>
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-950/15 pt-4 text-xs font-medium tracking-wide text-zinc-600 dark:border-white/12 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-900/12 pt-4 text-xs font-medium tracking-wide text-slate-600 dark:border-white/12 dark:text-slate-400">
               <span>AI &amp; Agents</span>
               <span aria-hidden="true">·</span>
               <span>Cybersecurity</span>
@@ -942,6 +968,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.skills.lightInk}
           isActive={activeChapter === 'skills'}
           focusProximity={proximities.skills}
+          signedDepth={signedDepths.skills}
           maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.skills = el;
@@ -952,7 +979,7 @@ export default function App() {
             {...skillsSwipe}
             className="touch-pan-y space-y-5 sm:space-y-6"
           >
-            <div className="flex flex-wrap gap-1.5 border-b border-zinc-950/15 pb-3 dark:border-white/12 sm:gap-2">
+            <div className="flex flex-wrap gap-1.5 border-b border-slate-900/12 pb-3 dark:border-white/12 sm:gap-2">
               {SKILLS_GROUPS.map((group) => {
                 const isSelected = group.id === activeSkillsGroup.id;
                 return (
@@ -966,14 +993,14 @@ export default function App() {
                     className={`relative cursor-pointer whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:py-2 sm:text-xs ${
                       isSelected
                         ? 'text-white dark:text-slate-950'
-                        : 'text-zinc-700 hover:bg-zinc-950/6 hover:text-zinc-950 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+                        : 'text-slate-700 hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                     }`}
                   >
                     {isSelected && (
                       <motion.span
                         layoutId="skills-active-pill"
                         transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                        className="absolute inset-0 rounded-lg bg-zinc-950 dark:bg-blue-400"
+                        className="absolute inset-0 rounded-lg bg-blue-700 dark:bg-blue-400"
                       />
                     )}
                     <span className="relative z-10">{group.title}</span>
@@ -999,7 +1026,7 @@ export default function App() {
                       initial={{ opacity: 0, x: 8 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.025, duration: 0.24 }}
-                      className="break-words border-b border-zinc-950/12 pb-2 text-xs font-medium text-zinc-900 dark:border-white/10 dark:text-slate-100 sm:text-sm"
+                      className="break-words border-b border-slate-900/10 pb-2 text-xs font-medium text-slate-900 dark:border-white/10 dark:text-slate-100 sm:text-sm"
                     >
                       {item}
                     </motion.div>
@@ -1022,6 +1049,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.experience.lightInk}
           isActive={activeChapter === 'experience'}
           focusProximity={proximities.experience}
+          signedDepth={signedDepths.experience}
           maxWidthClass="max-w-2xl lg:max-w-lg xl:max-w-2xl"
           sectionRef={(el) => {
             sectionRefs.current.experience = el;
@@ -1046,6 +1074,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.certifications.lightInk}
           isActive={activeChapter === 'certifications'}
           focusProximity={proximities.certifications}
+          signedDepth={signedDepths.certifications}
           maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.certifications = el;
@@ -1056,7 +1085,7 @@ export default function App() {
             {...certsSwipe}
             className="touch-pan-y space-y-5"
           >
-            <div className="no-scrollbar flex flex-nowrap gap-5 overflow-x-auto border-b border-zinc-950/15 pb-3 dark:border-white/12 sm:gap-6">
+            <div className="no-scrollbar flex flex-nowrap gap-5 overflow-x-auto border-b border-slate-900/12 pb-3 dark:border-white/12 sm:gap-6">
               {CERTIFICATIONS.map((group) => {
                 const isSelected = group.nodeId === activeCertGroup.nodeId;
                 return (
@@ -1069,12 +1098,12 @@ export default function App() {
                     }}
                     className={`relative cursor-pointer whitespace-nowrap shrink-0 pb-1 text-xs font-semibold transition-colors sm:text-sm ${
                       isSelected
-                        ? 'text-violet-800 dark:text-violet-300'
-                        : 'text-zinc-600 hover:text-zinc-950 dark:text-slate-400 dark:hover:text-slate-100'
+                        ? 'text-violet-700 dark:text-violet-300'
+                        : 'text-slate-600 hover:text-violet-800 dark:text-slate-400 dark:hover:text-slate-100'
                     }`}
                   >
                     <span>{group.provider}</span>
-                    <span className="font-mono-tabular ml-2 text-xs text-zinc-500 dark:text-slate-500">
+                    <span className="font-mono-tabular ml-2 text-xs text-slate-500 dark:text-slate-500">
                       ({group.items.length})
                     </span>
                     {isSelected && (
@@ -1097,7 +1126,7 @@ export default function App() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -10 }}
                   transition={{ duration: 0.24 }}
-                  className="divide-y divide-zinc-950/10 dark:divide-white/10"
+                  className="divide-y divide-slate-900/10 dark:divide-white/10"
                 >
                   {activeCertGroup.items.map((cert, idx) => (
                     <motion.li
@@ -1105,7 +1134,7 @@ export default function App() {
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: idx * 0.035 }}
-                      className="py-2.5 text-xs text-zinc-900 dark:text-slate-100 sm:py-3 sm:text-sm"
+                      className="py-2.5 text-xs text-slate-900 dark:text-slate-100 sm:py-3 sm:text-sm"
                     >
                       <span>{cert}</span>
                     </motion.li>
@@ -1128,19 +1157,20 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.publications.lightInk}
           isActive={activeChapter === 'publications'}
           focusProximity={proximities.publications}
+          signedDepth={signedDepths.publications}
           maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.publications = el;
           }}
         >
           <motion.div variants={staggerItemVariants} className="space-y-4 sm:space-y-5">
-            <div className="font-display text-xs font-semibold tracking-widest text-amber-800 dark:text-amber-300">
+            <div className="font-display text-xs font-semibold tracking-widest text-amber-700 dark:text-amber-300">
               IEEE XPLORE · ICETCI 2021
             </div>
-            <h3 className="text-[clamp(1.125rem,2.1vw,1.5rem)] font-semibold leading-snug text-zinc-950 dark:text-slate-50">
+            <h3 className="text-[clamp(1.125rem,2.1vw,1.5rem)] font-semibold leading-snug text-slate-950 dark:text-slate-50">
               {PUBLICATION.title}
             </h3>
-            <p className="text-xs leading-relaxed text-zinc-600 dark:text-slate-400 sm:text-sm">
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
               {PUBLICATION.venue}
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -1148,12 +1178,12 @@ export default function App() {
                 href={PUBLICATION.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-zinc-950 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-amber-700 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-amber-800 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
               >
                 <span>View Publication</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
-              <span className="text-xs text-zinc-600 dark:text-slate-400">
+              <span className="text-xs text-slate-600 dark:text-slate-400">
                 Earth Observation · Multi-Agent Systems · Phenological Context
               </span>
             </div>
@@ -1172,6 +1202,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.education.lightInk}
           isActive={activeChapter === 'education'}
           focusProximity={proximities.education}
+          signedDepth={signedDepths.education}
           maxWidthClass="max-w-2xl lg:max-w-lg xl:max-w-2xl"
           sectionRef={(el) => {
             sectionRefs.current.education = el;
@@ -1192,6 +1223,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.projects.lightInk}
           isActive={activeChapter === 'projects'}
           focusProximity={proximities.projects}
+          signedDepth={signedDepths.projects}
           maxWidthClass="max-w-2xl lg:max-w-lg xl:max-w-2xl"
           sectionRef={(el) => {
             sectionRefs.current.projects = el;
@@ -1213,6 +1245,7 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.cinema.lightInk}
           isActive={activeChapter === 'cinema'}
           focusProximity={proximities.cinema}
+          signedDepth={signedDepths.cinema}
           maxWidthClass="max-w-4xl"
           sectionRef={(el) => {
             sectionRefs.current.cinema = el;
@@ -1236,18 +1269,19 @@ export default function App() {
           lightAccentColor={CHAPTER_PALETTES.contact.lightInk}
           isActive={activeChapter === 'contact'}
           focusProximity={proximities.contact}
+          signedDepth={signedDepths.contact}
           maxWidthClass="max-w-3xl"
           sectionRef={(el) => {
             sectionRefs.current.contact = el;
           }}
         >
           <motion.div variants={staggerItemVariants} className="space-y-4 sm:space-y-6">
-            <div className="grid grid-cols-1 divide-y divide-zinc-950/12 border-y border-zinc-950/15 dark:divide-white/10 dark:border-white/12 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="grid grid-cols-1 divide-y divide-slate-900/10 border-y border-slate-900/12 dark:divide-white/10 dark:border-white/12 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
               <div className="flex items-center gap-3.5 py-3 text-left sm:py-4 sm:pr-6">
-                <MapPin className="h-5 w-5 shrink-0 text-zinc-950 dark:text-slate-200" />
+                <MapPin className="h-5 w-5 shrink-0 text-sky-700 dark:text-slate-200" />
                 <div className="min-w-0">
-                  <div className="text-[11px] text-zinc-600 dark:text-slate-400">Location</div>
-                  <div className="text-sm font-medium text-zinc-950 dark:text-slate-100">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">Location</div>
+                  <div className="text-sm font-medium text-slate-950 dark:text-slate-100">
                     {CONTACT_INFO.location}
                   </div>
                 </div>
@@ -1255,27 +1289,27 @@ export default function App() {
 
               <a
                 href={CONTACT_INFO.phoneHref}
-                className="flex items-center gap-3.5 py-3 text-left transition-colors hover:text-zinc-600 dark:hover:text-teal-200 sm:py-4 sm:pl-6"
+                className="flex items-center gap-3.5 py-3 text-left transition-colors hover:text-sky-700 dark:hover:text-teal-200 sm:py-4 sm:pl-6"
               >
-                <Phone className="h-5 w-5 shrink-0 text-zinc-950 dark:text-slate-200" />
+                <Phone className="h-5 w-5 shrink-0 text-sky-700 dark:text-slate-200" />
                 <div className="min-w-0">
-                  <div className="text-[11px] text-zinc-600 dark:text-slate-400">Phone</div>
-                  <div className="font-mono-tabular text-sm font-medium text-zinc-950 dark:text-slate-100">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">Phone</div>
+                  <div className="font-mono-tabular text-sm font-medium text-slate-950 dark:text-slate-100">
                     {CONTACT_INFO.phoneDisplay}
                   </div>
                 </div>
               </a>
             </div>
 
-            <div className="grid grid-cols-1 divide-y divide-zinc-950/12 border-b border-zinc-950/15 pb-1 dark:divide-white/10 dark:border-white/12 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pb-2">
+            <div className="grid grid-cols-1 divide-y divide-slate-900/10 border-b border-slate-900/12 pb-1 dark:divide-white/10 dark:border-white/12 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pb-2">
               <a
                 href={CONTACT_INFO.emailHref}
-                className="flex items-center gap-3.5 py-3 text-left transition-colors hover:text-zinc-600 dark:hover:text-teal-200 sm:py-4 sm:pr-6"
+                className="flex items-center gap-3.5 py-3 text-left transition-colors hover:text-sky-700 dark:hover:text-teal-200 sm:py-4 sm:pr-6"
               >
-                <Mail className="h-5 w-5 shrink-0 text-zinc-950 dark:text-slate-200" />
+                <Mail className="h-5 w-5 shrink-0 text-sky-700 dark:text-slate-200" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-zinc-600 dark:text-slate-400">Email</div>
-                  <div className="truncate text-sm font-medium text-zinc-950 dark:text-slate-100">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">Email</div>
+                  <div className="truncate text-sm font-medium text-slate-950 dark:text-slate-100">
                     {CONTACT_INFO.email}
                   </div>
                 </div>
@@ -1285,20 +1319,20 @@ export default function App() {
                 href={CONTACT_INFO.linkedinUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 py-3 text-left transition-colors hover:text-zinc-600 dark:hover:text-teal-200 sm:py-4 sm:pl-6"
+                className="flex items-center justify-between gap-3 py-3 text-left transition-colors hover:text-sky-700 dark:hover:text-teal-200 sm:py-4 sm:pl-6"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-zinc-950 text-xs font-bold text-white dark:bg-slate-200/20 dark:text-slate-200">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-sky-700 text-xs font-bold text-white dark:bg-slate-200/20 dark:text-slate-200">
                     in
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] text-zinc-600 dark:text-slate-400">LinkedIn</div>
-                    <div className="truncate text-sm font-medium text-zinc-950 dark:text-slate-100">
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">LinkedIn</div>
+                    <div className="truncate text-sm font-medium text-slate-950 dark:text-slate-100">
                       {CONTACT_INFO.linkedinLabel}
                     </div>
                   </div>
                 </div>
-                <ExternalLink className="h-4 w-4 shrink-0 text-zinc-500 dark:text-slate-400" />
+                <ExternalLink className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-400" />
               </a>
             </div>
 
@@ -1307,7 +1341,7 @@ export default function App() {
                 <a
                   href={ASSETS.cvPdf}
                   download="Valerio_Serino_CV_Resume.pdf"
-                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-zinc-950 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-teal-400 dark:text-slate-950 dark:hover:bg-teal-300"
+                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800 dark:bg-teal-400 dark:text-slate-950 dark:hover:bg-teal-300"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Download CV PDF</span>
@@ -1315,7 +1349,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setContactOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-zinc-950/20 bg-white/90 px-4 py-2.5 text-xs font-medium text-zinc-950 transition-colors hover:border-zinc-950 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200"
+                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/15 bg-white/95 px-4 py-2.5 text-xs font-medium text-slate-900 transition-colors hover:border-teal-700 hover:text-teal-800 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:text-teal-200"
                 >
                   <span>Quick Card</span>
                 </button>
@@ -1325,7 +1359,7 @@ export default function App() {
                 type="button"
                 onClick={() => scrollToChapter('home')}
                 aria-label="Return to Home"
-                className="cta-slow-blink inline-flex cursor-pointer items-center gap-2.5 whitespace-nowrap shrink-0 rounded-lg border-2 border-zinc-950 bg-teal-500/18 px-4 py-2.5 text-xs font-bold tracking-wide text-zinc-950 transition-colors hover:bg-teal-500/30 dark:border-teal-300 dark:bg-teal-400/20 dark:text-teal-200 dark:hover:bg-teal-400/32 sm:px-5 sm:text-sm"
+                className="cta-slow-blink inline-flex cursor-pointer items-center gap-2.5 whitespace-nowrap shrink-0 rounded-lg border-2 border-teal-700 bg-teal-600/12 px-4 py-2.5 text-xs font-bold tracking-wide text-teal-900 transition-colors hover:bg-teal-600/22 dark:border-teal-300 dark:bg-teal-400/20 dark:text-teal-200 dark:hover:bg-teal-400/32 sm:px-5 sm:text-sm"
               >
                 <span
                   aria-hidden="true"
@@ -1336,9 +1370,9 @@ export default function App() {
               </button>
             </div>
 
-            <footer className="pt-4 text-center text-xs text-zinc-600 dark:text-slate-500">
-              Built by <strong className="text-zinc-950 dark:text-slate-300">Valerio Serino</strong> · In compliance with{' '}
-              <strong className="text-zinc-950 dark:text-slate-300">WCAG 2.2</strong> and Worldwide Accessibility Standards
+            <footer className="pt-4 text-center text-xs text-slate-600 dark:text-slate-500">
+              Built by <strong className="text-slate-950 dark:text-slate-300">Valerio Serino</strong> · In compliance with{' '}
+              <strong className="text-slate-950 dark:text-slate-300">WCAG 2.2</strong> and Worldwide Accessibility Standards
             </footer>
           </motion.div>
         </StorySection>

@@ -76,16 +76,16 @@ export interface ChapterPalette {
 }
 
 export const CHAPTER_PALETTES: Record<ChapterId, ChapterPalette> = {
-  home: { obsidian: '#5eead4', lightInk: '#09090b', label: 'Core Teal' },
+  home: { obsidian: '#5eead4', lightInk: '#0f766e', label: 'Core Teal' },
   about: { obsidian: '#22d3ee', lightInk: '#0e7490', label: 'Cyan' },
   skills: { obsidian: '#3b82f6', lightInk: '#1d4ed8', label: 'Cobalt Blue' },
   experience: { obsidian: '#14b8a6', lightInk: '#0f766e', label: 'Deep Teal' },
   certifications: { obsidian: '#a78bfa', lightInk: '#6d28d9', label: 'Amethyst Violet' },
   publications: { obsidian: '#f59e0b', lightInk: '#b45309', label: 'Solar Amber' },
   education: { obsidian: '#10b981', lightInk: '#047857', label: 'Emerald' },
-  projects: { obsidian: '#84cc16', lightInk: '#3f6212', label: 'Lime' },
+  projects: { obsidian: '#84cc16', lightInk: '#4d7c0f', label: 'Lime' },
   cinema: { obsidian: '#f472b6', lightInk: '#be185d', label: 'Cinema Rose' },
-  contact: { obsidian: '#cbd5e1', lightInk: '#18181b', label: 'Titanium Slate' },
+  contact: { obsidian: '#cbd5e1', lightInk: '#0369a1', label: 'Titanium Slate' },
 };
 
 export const CATEGORY_COLORS: Record<VaultCategory, string> = {

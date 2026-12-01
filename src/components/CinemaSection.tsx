@@ -222,7 +222,7 @@ export function CinemaSection({
     >
       {/* Film Selector Toggle */}
       <div className="flex items-center justify-start">
-        <div className="no-scrollbar inline-flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border border-zinc-950/15 bg-white/90 p-1 dark:border-white/10 dark:bg-[#080d12]/92">
+        <div className="no-scrollbar inline-flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-900/12 bg-white/95 p-1 shadow-xs dark:border-white/10 dark:bg-[#080d12]/92">
           {CINEMA_FILMS.map((film, idx) => {
             const selected = idx === activeIndex;
             return (
@@ -232,8 +232,8 @@ export function CinemaSection({
                 onClick={() => selectFilm(idx)}
                 className={`cursor-pointer whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 sm:px-3.5 sm:text-xs ${
                   selected
-                    ? 'bg-zinc-950 text-white dark:bg-pink-400/18 dark:text-pink-200 dark:ring-1 dark:ring-pink-300/45'
-                    : 'text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
+                    ? 'bg-pink-700 text-white shadow-xs dark:bg-pink-400/18 dark:text-pink-200 dark:ring-1 dark:ring-pink-300/45'
+                    : 'text-slate-600 hover:bg-pink-50 hover:text-pink-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
                 }`}
               >
                 {film.title} · {film.year}
@@ -252,7 +252,7 @@ export function CinemaSection({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -14 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden rounded-2xl border border-zinc-950/15 bg-white shadow-xl dark:border-white/10 dark:bg-[#090f15]/92 dark:shadow-2xl"
+            className="overflow-hidden rounded-2xl border border-slate-900/12 bg-white shadow-xl dark:border-white/10 dark:bg-[#090f15]/92 dark:shadow-2xl"
           >
             <div className="grid grid-cols-1 items-stretch md:grid-cols-12">
               {/* Video Cover & Inline Player Surface */}
@@ -343,7 +343,7 @@ export function CinemaSection({
                     onClick={handleOpenFullscreen}
                     aria-label="Open fullscreen player"
                     title="Fullscreen"
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-zinc-950/90 text-white transition-colors hover:bg-zinc-800 dark:bg-pink-400 dark:text-slate-950 dark:hover:bg-pink-300 sm:h-9 sm:w-9"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-pink-700 text-white transition-colors hover:bg-pink-800 dark:bg-pink-400 dark:text-slate-950 dark:hover:bg-pink-300 sm:h-9 sm:w-9"
                   >
                     <Maximize2 className="h-4 w-4" />
                   </button>
@@ -353,22 +353,22 @@ export function CinemaSection({
               {/* Film Details & Tech Note */}
               <div className="flex flex-col justify-between p-4 sm:p-6 md:col-span-5">
                 <div>
-                  <div className="text-xs font-semibold text-pink-800 dark:text-pink-300">
+                  <div className="text-xs font-semibold text-pink-700 dark:text-pink-300">
                     {activeFilm.contest}
                   </div>
-                  <h3 className="font-display mt-1 text-lg font-bold tracking-wide text-zinc-950 dark:text-slate-50 sm:text-xl">
+                  <h3 className="font-display mt-1 text-lg font-bold tracking-wide text-slate-950 dark:text-slate-50 sm:text-xl">
                     {activeFilm.title}
                   </h3>
-                  <p className="mt-2.5 text-[13px] leading-relaxed text-zinc-800 dark:text-slate-200 sm:mt-3 sm:text-sm">
+                  <p className="mt-2.5 text-[13px] leading-relaxed text-slate-800 dark:text-slate-200 sm:mt-3 sm:text-sm">
                     {activeFilm.synopsis}
                   </p>
                 </div>
 
-                <div className="mt-4 border-t border-zinc-950/12 pt-3 dark:border-white/10 sm:mt-5 sm:pt-3.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400">
+                <div className="mt-4 border-t border-slate-900/10 pt-3 dark:border-white/10 sm:mt-5 sm:pt-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Production Pipeline
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-700 dark:text-slate-300">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
                     {activeFilm.techNote}
                   </p>
                 </div>
@@ -385,18 +385,18 @@ export function CinemaSection({
           aria-modal="true"
           aria-label={`${modalFilm.title} fullscreen player`}
           onClick={() => setModalFilm(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 dark:bg-black/85 sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-950/20 bg-white shadow-2xl dark:border-white/15 dark:bg-[#060a0e]"
+            className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-900/15 bg-white shadow-2xl dark:border-white/15 dark:bg-[#060a0e]"
           >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10 sm:px-5 sm:py-3.5">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-900/10 px-4 py-3 dark:border-white/10 sm:px-5 sm:py-3.5">
               <div className="min-w-0">
-                <h4 className="font-display truncate text-sm font-semibold text-pink-800 dark:text-pink-300 sm:text-base">
+                <h4 className="font-display truncate text-sm font-semibold text-pink-700 dark:text-pink-300 sm:text-base">
                   {modalFilm.title}
                 </h4>
-                <p className="truncate text-xs text-zinc-600 dark:text-slate-400">
+                <p className="truncate text-xs text-slate-600 dark:text-slate-400">
                   {modalFilm.contest}
                 </p>
               </div>
@@ -404,7 +404,7 @@ export function CinemaSection({
                 type="button"
                 onClick={() => setModalFilm(null)}
                 aria-label="Close video player"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/15 bg-zinc-100 text-zinc-800 transition-colors hover:bg-zinc-200 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/15"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-900/12 bg-slate-100 text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/15"
               >
                 <X className="h-4 w-4" />
               </button>

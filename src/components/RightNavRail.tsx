@@ -28,13 +28,13 @@ export function RightNavRail({ activeChapter, onSelectChapter, theme }: RightNav
             onClick={() => onSelectChapter(chapter.id)}
             aria-label={`Jump to ${chapter.label}`}
             aria-current={isActive ? 'step' : undefined}
-            className="group flex cursor-pointer items-center gap-3 py-0.5 text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-950 dark:focus-visible:outline-teal-300"
+            className="group flex cursor-pointer items-center gap-3 py-0.5 text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-300"
           >
             <span
               className={`whitespace-nowrap text-[11px] font-medium tracking-wide transition-colors duration-200 ${
                 isActive
                   ? 'font-semibold'
-                  : 'text-zinc-500 opacity-75 group-hover:text-zinc-950 group-hover:opacity-100 dark:text-slate-500 dark:opacity-70 dark:group-hover:text-slate-200'
+                  : 'text-slate-500 opacity-80 group-hover:text-slate-900 group-hover:opacity-100 dark:text-slate-500 dark:opacity-70 dark:group-hover:text-slate-200'
               }`}
               style={isActive ? { color: barColor } : undefined}
             >
@@ -47,7 +47,7 @@ export function RightNavRail({ activeChapter, onSelectChapter, theme }: RightNav
                 backgroundColor: isActive
                   ? barColor
                   : isLight
-                  ? 'rgba(24, 24, 27, 0.24)'
+                  ? 'rgba(15, 23, 42, 0.22)'
                   : 'rgba(148, 163, 184, 0.35)',
                 boxShadow:
                   isActive && !isLight
