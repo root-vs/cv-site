@@ -135,7 +135,7 @@ export const ASSETS = {
   cvPdf: `${BASE}assets/aistudio/valerio_serino_cv_resume_f15997cd.pdf`,
   filmOutOfOffice: `${BASE}assets/aistudio/out-of-office-compressed-2026_8ee259a8.mp4`,
   filmOutOfOfficePoster: `${BASE}assets/images/poster-out-of-office.jpg`,
-  filmGaia: `${BASE}assets/aistudio/gaia-compressed-2025_a85460c6.mp4`,
+  filmGaia: `${BASE}assets/aistudio/gaia-compressed-2025_a85460c6_05427cf8.mp4`,
   filmGaiaPoster: `${BASE}assets/images/poster-gaia.jpg`,
 } as const;
 
