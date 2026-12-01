@@ -20,6 +20,7 @@ export function CinemaSection({
   const [isMuted, setIsMuted] = useState(false);
   const [modalFilm, setModalFilm] = useState<CinemaFilm | null>(null);
   const [failedLocalIds, setFailedLocalIds] = useState<Record<string, boolean>>({});
+  const [unavailableIds, setUnavailableIds] = useState<Record<string, boolean>>({});
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wasActiveRef = useRef(isActiveSection);
@@ -28,11 +29,16 @@ export function CinemaSection({
   const getFilmSrc = (film: CinemaFilm) =>
     failedLocalIds[film.id] && film.fallbackVideoUrl ? film.fallbackVideoUrl : film.videoUrl;
   const activeVideoSrc = getFilmSrc(activeFilm);
+  const isActiveUnavailable = Boolean(unavailableIds[activeFilm.id]);
 
   const handleVideoError = (film: CinemaFilm) => {
     if (film.fallbackVideoUrl && !failedLocalIds[film.id]) {
       setFailedLocalIds((prev) => ({ ...prev, [film.id]: true }));
+      return;
     }
+    setUnavailableIds((prev) => ({ ...prev, [film.id]: true }));
+    setIsPlayingPreview(false);
+    setHasStartedPreview(false);
   };
 
   const stopAndResetPreview = () => {
@@ -58,6 +64,10 @@ export function CinemaSection({
 
   const handleStartOrTogglePlay = () => {
     if (!isActiveSection) return;
+    if (unavailableIds[activeFilm.id]) {
+      setUnavailableIds((prev) => ({ ...prev, [activeFilm.id]: false }));
+      setFailedLocalIds((prev) => ({ ...prev, [activeFilm.id]: false }));
+    }
     const video = previewVideoRef.current;
     if (!hasStartedPreview) {
       setHasStartedPreview(true);
@@ -110,7 +120,14 @@ export function CinemaSection({
     const video = previewVideoRef.current;
     if (!video) return;
     video.muted = isMuted;
-  }, [isMuted, activeVideoSrc]);
+    if (hasStartedPreview && isPlayingPreview && video.paused) {
+      video.play().catch(() => {
+        video.muted = true;
+        setIsMuted(true);
+        video.play().catch(() => {});
+      });
+    }
+  }, [isMuted, activeVideoSrc, hasStartedPreview, isPlayingPreview]);
 
   useEffect(() => {
     if (modalFilm && previewVideoRef.current) {
@@ -250,18 +267,26 @@ export function CinemaSection({
                   playsInline
                   preload="metadata"
                   onClick={handleStartOrTogglePlay}
+                  onPlaying={() => setIsPlayingPreview(true)}
+                  onPause={() => setIsPlayingPreview(false)}
                   onError={() => handleVideoError(activeFilm)}
                   className="aspect-video h-full w-full cursor-pointer object-cover"
                 />
 
-                {/* Crisp Film Cover Image before playback starts */}
-                {!hasStartedPreview && (
+                {/* Crisp Film Cover Image before playback starts or if source is unavailable */}
+                {(!hasStartedPreview || isActiveUnavailable) && (
                   <img
                     src={activeFilm.posterUrl}
                     alt={`${activeFilm.title} film cover`}
                     onClick={handleStartOrTogglePlay}
                     className="absolute inset-0 h-full w-full cursor-pointer object-cover"
                   />
+                )}
+
+                {isActiveUnavailable && (
+                  <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 rounded-lg border border-pink-300/35 bg-black/85 px-3 py-1.5 text-center text-[11px] font-medium text-pink-100">
+                    Video file missing ({activeFilm.id}.mp4 unavailable locally and remote URL offline)
+                  </div>
                 )}
 
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
@@ -384,16 +409,31 @@ export function CinemaSection({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <video
-              key={getFilmSrc(modalFilm)}
-              src={getFilmSrc(modalFilm)}
-              poster={modalFilm.posterUrl}
-              controls
-              autoPlay
-              playsInline
-              onError={() => handleVideoError(modalFilm)}
-              className="aspect-video max-h-[66dvh] w-full bg-black object-contain"
-            />
+            {unavailableIds[modalFilm.id] ? (
+              <div className="relative aspect-video max-h-[66dvh] w-full bg-black">
+                <img
+                  src={modalFilm.posterUrl}
+                  alt={`${modalFilm.title} cover`}
+                  className="h-full w-full object-contain opacity-65"
+                />
+                <div className="absolute inset-0 flex items-center justify-center p-4">
+                  <div className="rounded-xl border border-pink-300/40 bg-black/85 px-4 py-3 text-center text-xs text-pink-100">
+                    Video file missing: upload a compressed MP4 (&lt;50 MB) or provide an active video URL.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <video
+                key={getFilmSrc(modalFilm)}
+                src={getFilmSrc(modalFilm)}
+                poster={modalFilm.posterUrl}
+                controls
+                autoPlay
+                playsInline
+                onError={() => handleVideoError(modalFilm)}
+                className="aspect-video max-h-[66dvh] w-full bg-black object-contain"
+              />
+            )}
             <div className="shrink-0 px-4 py-2.5 text-xs text-zinc-700 dark:text-slate-300 sm:px-5 sm:py-3">
               {modalFilm.techNote}
             </div>
