@@ -23,7 +23,7 @@ interface ChatMessage {
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hi! 😊 I'm Valerio's assistant, how can I help you?",
+  content: 'How can I help you? 😊',
 };
 
 const QUICK_PROMPTS = [
