@@ -120,7 +120,7 @@ export const EXECUTIVE_METRICS = [
   },
   {
     id: 'certs-metric',
-    value: '10 verified certs',
+    value: '10 certs',
     label: 'Anthropic & Cloud Academy',
     detail: 'AI Systems · Cloud · Cyber',
     accent: CHAPTER_PALETTES.certifications.obsidian,

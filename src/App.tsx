@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowUp,
   Download,
   ExternalLink,
@@ -18,6 +17,8 @@ import { CinemaSection } from './components/CinemaSection';
 import { CommandPalette } from './components/CommandPalette';
 import { ContactModal } from './components/ContactModal';
 import { EducationSection } from './components/EducationSection';
+import { FloatingCvChatbot } from './components/FloatingCvChatbot';
+import type { OrbScrollPulse } from './components/ChatbotOrbTrigger';
 import { IntroLoader } from './components/IntroLoader';
 import { CubeThemeMode, ObsidianBrainCanvas } from './components/ObsidianBrainCanvas';
 import { ProjectsSection } from './components/ProjectsSection';
@@ -39,8 +40,6 @@ import {
 } from './data/cvVault';
 import { soundEngine } from './utils/soundEngine';
 import { useHorizontalSwipe } from './utils/useHorizontalSwipe';
-
-const TYPED_GREETING = ABOUT_CONTENT.promptGreeting;
 
 const CHAPTER_STAGE_SIDE: Record<ChapterId, 'right' | 'left' | 'center'> = {
   home: 'right',
@@ -102,7 +101,11 @@ export default function App() {
   });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
-  const [typedLength, setTypedLength] = useState(0);
+  const [hasScrolledFromHome, setHasScrolledFromHome] = useState(false);
+  const [orbScrollPulse, setOrbScrollPulse] = useState<OrbScrollPulse>({
+    key: 0,
+    direction: 1,
+  });
 
   const activeChapterRef = useRef<ChapterId>(activeChapter);
   activeChapterRef.current = activeChapter;
@@ -116,7 +119,16 @@ export default function App() {
   });
   const scrollAnimRafRef = useRef<number | null>(null);
   const isProgrammaticScrollRef = useRef(false);
+  const stepLockUntilRef = useRef(0);
+  const lastOrbSpinAtRef = useRef(0);
   const prevChapterRef = useRef<ChapterId>(activeChapter);
+
+  const triggerOrbSpin = useCallback((direction: 1 | -1, force = false) => {
+    const now = performance.now();
+    if (!force && now - lastOrbSpinAtRef.current < 320) return;
+    lastOrbSpinAtRef.current = now;
+    setOrbScrollPulse((prev) => ({ key: prev.key + 1, direction }));
+  }, []);
 
   useEffect(() => {
     const prev = prevChapterRef.current;
@@ -156,18 +168,12 @@ export default function App() {
     };
   }, []);
 
-  // Typing animation for hero Linux prompt
+  // Teleport the AI assistant orb from hero center to bottom-right once the user scrolls
   useEffect(() => {
-    let idx = 0;
-    const timer = window.setInterval(() => {
-      idx += 1;
-      setTypedLength(idx);
-      if (idx >= TYPED_GREETING.length) {
-        window.clearInterval(timer);
-      }
-    }, 34);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (!hasScrolledFromHome && (scrollProgress > 0.006 || activeChapter !== 'home')) {
+      setHasScrolledFromHome(true);
+    }
+  }, [hasScrolledFromHome, scrollProgress, activeChapter]);
 
   // Global Cmd/Ctrl+K shortcut
   useEffect(() => {
@@ -285,7 +291,7 @@ export default function App() {
       return;
     }
 
-    const duration = 460;
+    const duration = 380;
     const startTime = performance.now();
     isProgrammaticScrollRef.current = true;
 
@@ -318,9 +324,16 @@ export default function App() {
 
   const scrollToChapter = useCallback(
     (chapterId: ChapterId, customNodeId?: string) => {
+      const currentIdx = Math.max(
+        0,
+        CHAPTERS.findIndex((c) => c.id === activeChapterRef.current)
+      );
       const targetIdx = CHAPTERS.findIndex((c) => c.id === chapterId);
       if (targetIdx !== -1) {
         lastStepNavRef.current = { index: targetIdx, timestamp: Date.now() };
+        stepLockUntilRef.current = performance.now() + 380;
+        const dir: 1 | -1 = targetIdx >= currentIdx ? 1 : -1;
+        triggerOrbSpin(dir, true);
       }
 
       const container = scrollContainerRef.current;
@@ -344,12 +357,12 @@ export default function App() {
         setActiveNodeId(chMeta.focusNodeId);
       }
     },
-    [smoothScrollToTop]
+    [smoothScrollToTop, triggerOrbSpin]
   );
 
   const getStepBaseIndex = useCallback(() => {
     const now = Date.now();
-    if (now - lastStepNavRef.current.timestamp < 650) {
+    if (isProgrammaticScrollRef.current || now - lastStepNavRef.current.timestamp < 750) {
       return lastStepNavRef.current.index;
     }
     return Math.max(
@@ -366,7 +379,7 @@ export default function App() {
 
     const containerRect = container.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
-    const edgeEpsilon = 16;
+    const edgeEpsilon = 44;
 
     if (direction === 1) {
       return elRect.bottom - containerRect.bottom > edgeEpsilon;
@@ -389,7 +402,8 @@ export default function App() {
         return true;
       }
 
-      // Snap cleanly back onto boundary chapter if slightly offset
+      // Spin AI widget subtly even at boundary scroll and snap cleanly if slightly offset
+      triggerOrbSpin(direction, true);
       const container = scrollContainerRef.current;
       const chapter = CHAPTERS[baseIndex];
       const el = chapter ? sectionRefs.current[chapter.id] : null;
@@ -401,7 +415,7 @@ export default function App() {
       }
       return false;
     },
-    [getStepBaseIndex, scrollToChapter, canScrollInsideSection]
+    [getStepBaseIndex, scrollToChapter, canScrollInsideSection, triggerOrbSpin]
   );
 
   const stepSkillGroup = useCallback((delta: 1 | -1) => {
@@ -478,6 +492,7 @@ export default function App() {
       if (!isNext && !isPrev) return;
 
       e.preventDefault();
+      if (e.repeat) return;
       stepChapter(isNext ? 1 : -1);
     };
 
@@ -496,6 +511,7 @@ export default function App() {
       lastAbsDelta: 0,
       lastDirection: 0 as 0 | 1 | -1,
       accumDelta: 0,
+      gestureConsumed: false,
     };
 
     const isDialogBlocked = () =>
@@ -513,46 +529,65 @@ export default function App() {
       if (absDelta < 1 || Math.abs(deltaX) > absDelta * 1.15) return;
 
       const dir: 1 | -1 = deltaY > 0 ? 1 : -1;
+      const now = performance.now();
+      const gap = now - wheelState.lastEventTime;
+
+      const settled =
+        now >= wheelState.lockedUntil &&
+        now >= stepLockUntilRef.current &&
+        !isProgrammaticScrollRef.current;
+
+      // Unlock as soon as the user pauses (>= 95ms), reverses direction after settling,
+      // or delivers a clear fresh impulse significantly stronger than decaying inertia
+      const isFreshImpulseAfterSettle =
+        settled && absDelta > wheelState.lastAbsDelta * 1.45 + 14;
+
+      if (
+        gap >= 95 ||
+        (dir !== wheelState.lastDirection && settled) ||
+        isFreshImpulseAfterSettle
+      ) {
+        wheelState.gestureConsumed = false;
+        wheelState.accumDelta = 0;
+      }
+
       const baseIndex = getStepBaseIndex();
 
-      // If current section overflows viewport on small screens, let native scroll reach its edge first
-      if (canScrollInsideSection(dir, baseIndex)) {
+      // If current section significantly overflows viewport, let native scroll reach its edge first
+      if (
+        !wheelState.gestureConsumed &&
+        !isProgrammaticScrollRef.current &&
+        canScrollInsideSection(dir, baseIndex)
+      ) {
         wheelState.accumDelta = 0;
+        wheelState.lastEventTime = now;
+        wheelState.lastAbsDelta = absDelta;
+        wheelState.lastDirection = dir;
+        triggerOrbSpin(dir, false);
         return;
       }
 
       e.preventDefault();
 
-      const now = performance.now();
-      const gap = now - wheelState.lastEventTime;
-      if (gap > 160) {
-        wheelState.accumDelta = 0;
-      }
-
-      if (now < wheelState.lockedUntil || isProgrammaticScrollRef.current) {
+      // Consume remaining ticks/inertia from the same continuous scroll gesture
+      if (wheelState.gestureConsumed || !settled) {
+        wheelState.gestureConsumed = true;
         wheelState.lastEventTime = now;
         wheelState.lastAbsDelta = absDelta;
         return;
       }
 
-      // Filter decaying tail inertia from a previous trackpad swipe
-      const isTrailingInertia =
-        gap < 110 &&
-        dir === wheelState.lastDirection &&
-        absDelta <= wheelState.lastAbsDelta + 2.5 &&
-        absDelta < 38;
-
       wheelState.lastEventTime = now;
       wheelState.lastAbsDelta = absDelta;
-
-      if (isTrailingInertia) return;
-
       wheelState.accumDelta += deltaY;
-      if (Math.abs(wheelState.accumDelta) >= 12) {
+
+      if (Math.abs(wheelState.accumDelta) >= 4) {
         const stepDir: 1 | -1 = wheelState.accumDelta > 0 ? 1 : -1;
         wheelState.accumDelta = 0;
         wheelState.lastDirection = stepDir;
-        wheelState.lockedUntil = now + 560;
+        wheelState.gestureConsumed = true;
+        wheelState.lockedUntil = now + 400;
+        stepLockUntilRef.current = now + 400;
         stepChapter(stepDir, baseIndex);
       }
     };
@@ -592,6 +627,8 @@ export default function App() {
         const dir: 1 | -1 = dy < 0 ? 1 : -1;
         if (!canScrollInsideSection(dir, touchState.baseIndex) || isProgrammaticScrollRef.current) {
           e.preventDefault();
+        } else {
+          triggerOrbSpin(dir, false);
         }
       }
     };
@@ -606,9 +643,13 @@ export default function App() {
       const dx = touchState.startX - touch.clientX;
       const dy = touchState.startY - touch.clientY;
 
-      if (Math.abs(dy) >= 34 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+      if (Math.abs(dy) >= 26 && Math.abs(dy) > Math.abs(dx) * 1.15) {
         const dir: 1 | -1 = dy > 0 ? 1 : -1;
-        if (!canScrollInsideSection(dir, touchState.baseIndex)) {
+        if (
+          !canScrollInsideSection(dir, touchState.baseIndex) &&
+          performance.now() >= stepLockUntilRef.current
+        ) {
+          stepLockUntilRef.current = performance.now() + 400;
           stepChapter(dir, touchState.baseIndex);
         }
       }
@@ -631,7 +672,7 @@ export default function App() {
       container.removeEventListener('touchend', onTouchEnd);
       container.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [paletteOpen, contactOpen, getStepBaseIndex, canScrollInsideSection, stepChapter]);
+  }, [paletteOpen, contactOpen, getStepBaseIndex, canScrollInsideSection, stepChapter, triggerOrbSpin]);
 
   const handleSelectPiece = useCallback(
     (piece: CubePieceNode) => {
@@ -828,14 +869,17 @@ export default function App() {
           isActive={activeChapter === 'home'}
           focusProximity={proximities.home}
           signedDepth={signedDepths.home}
-          maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
+          maxWidthClass="max-w-xl lg:max-w-[470px] xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.home = el;
           }}
         >
-          <motion.div variants={staggerItemVariants} className="space-y-4 sm:space-y-6">
+          <motion.div
+            variants={staggerItemVariants}
+            className="space-y-5 sm:space-y-7"
+          >
             <div className="flex items-center gap-3.5 sm:gap-5">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-teal-700/25 bg-slate-100 shadow-md dark:border-teal-300/40 dark:bg-[#070d12] dark:shadow-[0_0_25px_rgba(94,234,212,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-teal-700/25 bg-slate-100 shadow-md dark:border-teal-300/40 dark:bg-[#070d12] dark:shadow-[0_0_25px_rgba(94,234,212,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24">
                 <img
                   src={ASSETS.profileImage}
                   alt="Valerio Serino portrait"
@@ -847,69 +891,41 @@ export default function App() {
                 <p className="text-[11px] font-semibold tracking-wider text-teal-700 dark:text-teal-300 sm:text-xs">
                   Interactive 3D Knowledge Cube
                 </p>
-                <h1 className="font-display mt-1 text-[clamp(1.55rem,5.2vw,3.15rem)] leading-[1.1] font-bold tracking-tight text-balance text-slate-950 dark:text-slate-50">
+                <h1 className="font-display mt-1 text-[clamp(1.45rem,4.6vw,3.05rem)] leading-[1.1] font-bold tracking-tight text-balance text-slate-950 dark:text-slate-50">
                   Valerio Serino
                 </h1>
-                <p className="mt-1.5 text-[13px] text-slate-700 dark:text-slate-300 sm:text-sm md:text-base">
+                <p className="mt-1.5 text-[12.5px] text-slate-700 dark:text-slate-300 sm:text-sm md:text-base">
                   Senior IT Consultant · AI, Distributed Systems &amp; Security
                 </p>
               </div>
             </div>
 
-            {/* Sleek Terminal Prompt */}
-            <div className="min-h-[42px] max-w-lg border-l-2 border-teal-700 bg-white/95 px-3.5 py-2.5 font-mono-tabular text-xs text-slate-900 shadow-sm dark:border-teal-300 dark:bg-[#070d12]/75 dark:text-slate-100 sm:min-h-[46px] sm:px-4 sm:py-3 sm:text-sm">
-              <span className="mr-2 font-bold text-teal-700 dark:text-teal-300">$</span>
-              <span>{TYPED_GREETING.slice(0, typedLength)}</span>
-              <span className="terminal-cursor ml-0.5 inline-block text-teal-700 dark:text-teal-300">
-                ▋
-              </span>
-            </div>
-
-            {/* Clean CTAs */}
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
-              <button
-                type="button"
-                onClick={() => scrollToChapter('about')}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800 dark:bg-teal-400 dark:text-slate-950 dark:hover:bg-teal-300 sm:px-5"
-              >
-                <span>Enter the Cube</span>
-                <ArrowDown className="h-3.5 w-3.5" />
-              </button>
-
-              <a
-                href={ASSETS.cvPdf}
-                download="Valerio_Serino_CV_Resume.pdf"
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/15 bg-white/95 px-4 py-2.5 text-xs font-medium text-slate-900 transition-colors hover:border-teal-700 hover:text-teal-800 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:border-teal-300/45 dark:hover:text-teal-200 sm:px-5"
-              >
-                <Download className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
-                <span>PDF Resume</span>
-              </a>
-            </div>
-
-            {/* Hairline KPI Strip */}
+            {/* Hairline KPI Strip positioned directly beneath Senior IT Consultant */}
             <div className="grid grid-cols-1 divide-y divide-slate-900/12 border-t border-slate-900/12 pt-3.5 dark:divide-white/12 dark:border-white/12 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-5">
               {EXECUTIVE_METRICS.map((metric, idx) => (
                 <div
                   key={metric.id}
-                  className={
+                  className={`grid grid-cols-[106px_1fr] items-baseline gap-x-3 sm:block ${
                     idx === 0
-                      ? 'pb-2.5 sm:pb-0 sm:pr-4'
+                      ? 'pb-2 sm:pb-0 sm:pr-4'
                       : idx === 1
-                      ? 'py-2.5 sm:px-4 sm:py-0'
-                      : 'pt-2.5 sm:pl-4 sm:pt-0'
-                  }
+                      ? 'py-2 sm:px-4 sm:py-0'
+                      : 'pt-2 sm:pl-4 sm:pt-0'
+                  }`}
                 >
                   <div
-                    className="font-display font-mono-tabular whitespace-nowrap text-base font-bold sm:text-lg md:text-xl"
+                    className="font-display font-mono-tabular whitespace-nowrap text-sm font-bold sm:text-lg md:text-xl"
                     style={{ color: isLightTheme ? metric.lightAccent : metric.accent }}
                   >
                     {metric.value}
                   </div>
-                  <div className="mt-0.5 text-xs font-medium text-slate-900 dark:text-slate-200 sm:mt-1">
-                    {metric.label}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                    {metric.detail}
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-slate-900 dark:text-slate-200 sm:mt-1">
+                      {metric.label}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                      {metric.detail}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1389,6 +1405,14 @@ export default function App() {
 
       {/* Contact Modal */}
       <ContactModal isOpen={contactOpen} onClose={() => setContactOpen(false)} />
+
+      {/* Floating 3D AI CV Chatbot */}
+      <FloatingCvChatbot
+        scrollPulse={orbScrollPulse}
+        isDocked={hasScrolledFromHome}
+        introReady={introDone}
+        onRequestDock={() => setHasScrolledFromHome(true)}
+      />
     </div>
   );
 }

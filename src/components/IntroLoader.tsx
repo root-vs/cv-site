@@ -25,7 +25,7 @@ export function IntroLoader({ onComplete }: IntroLoaderProps) {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: prefersReducedMotion ? 0.2 : 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f4f7fb] px-6 text-slate-900 dark:bg-[#04070a] dark:text-slate-100"
+          className="fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#f4f7fb] px-6 text-slate-900 dark:bg-[#04070a] dark:text-slate-100"
           aria-label="Loading 3D Experience"
         >
           <div className="flex flex-col items-center gap-6">

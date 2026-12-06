@@ -209,7 +209,9 @@ export function StorySection({
       id={id}
       ref={sectionRef}
       data-chapter={id}
-      className="pointer-events-none relative flex min-h-[100dvh] w-full items-center px-4 pt-[74px] pb-10 sm:px-8 sm:pt-24 sm:pb-16 lg:px-14 lg:pr-32"
+      className={`pointer-events-none relative flex min-h-[100dvh] w-full items-center px-4 pt-[74px] sm:px-8 sm:pt-24 lg:px-14 lg:pr-32 ${
+        id === 'home' ? 'pb-40 sm:pb-36 lg:pb-16' : 'pb-20 sm:pb-16'
+      }`}
     >
       {/* Subtle directional gradient scrim for crisp typography legibility over 3D space */}
       <div
